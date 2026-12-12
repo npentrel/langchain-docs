@@ -1,42 +1,12 @@
 ---
 title: Subgraphs
 sidebarTitle: Subgraphs
+description: Compose LangGraph graphs as nodes, choose how parent and subgraph state communicate, and configure subgraph persistence.
 ---
 
 import LanggraphSubgraphsInterruptV2Py from '/snippets/code-samples/langgraph-subgraphs-interrupt-v2-py.mdx';
 
-This guide explains the mechanics of using subgraphs. A subgraph is a [graph](/oss/langgraph/graph-api#graphs) that is used as a [node](/oss/langgraph/graph-api#nodes) in another graph.
-
-Subgraphs are useful for:
-- Building [multi-agent systems](/oss/langchain/multi-agent)
-- Reusing a set of nodes in multiple graphs
-- Distributing development: when you want different teams to work on different parts of the graph independently, you can define each part as a subgraph, and as long as the subgraph interface (the input and output schemas) is respected, the parent graph can be built without knowing any details of the subgraph
-
-## Setup
-
-:::python
-<CodeGroup>
-```bash pip
-pip install -U langgraph
-```
-
-```bash uv
-uv add langgraph
-```
-</CodeGroup>
-:::
-
-:::js
-```bash
-npm install @langchain/langgraph
-```
-:::
-
-<Tip>
-**Set up LangSmith for LangGraph development**
-Sign up for [LangSmith](https://smith.langchain.com) to quickly spot issues and improve the performance of your LangGraph projects. LangSmith lets you use trace data to debug, test, and monitor your LLM apps built with LangGraph—read more about [how to get started with LangSmith](https://docs.langchain.com/langsmith/observability).
-</Tip>
-
+A subgraph is a [graph](/oss/langgraph/graph-api#graphs) used as a [node](/oss/langgraph/graph-api#nodes) in another graph. Use subgraphs to build [multi-agent systems](/oss/langchain/multi-agent), reuse node sets across graphs, or let teams own graph parts behind a stable input and output schema.
 
 ## Define subgraph communication
 
@@ -45,7 +15,7 @@ When adding subgraphs, you need to define how the parent graph and the subgraph 
 | Pattern | When to use | State schemas |
 |---------|------------|--------------|
 | [Call a subgraph inside a node](#call-a-subgraph-inside-a-node) | Parent and subgraph have **different state schemas** (no shared keys), or you need to transform state between them | You write a wrapper function that maps parent state to subgraph input and subgraph output back to parent state |
-| [Add a subgraph as a node](#add-a-subgraph-as-a-node) | Parent and subgraph **share state keys**—the subgraph reads from and writes to the same channels as the parent | You pass the compiled subgraph directly to `add_node`—no wrapper function needed |
+| [Add a subgraph as a node](#add-a-subgraph-as-a-node) | Parent and subgraph **share state keys**. The subgraph reads from and writes to the same channels as the parent | You pass the compiled subgraph directly to `add_node`. No wrapper function needed |
 
 <a id="invoke-a-graph-from-a-node"></a>
 ### Call a subgraph inside a node
@@ -282,7 +252,7 @@ const graph = builder.compile();
       my_child_key: str
 
   def call_grandchild_graph(state: ChildState) -> ChildState:
-      # NOTE: parent or grandchild keys won't be accessible here
+      # NOTE: parent or grandchild keys will not be accessible here
       grandchild_graph_input = {"my_grandchild_key": state["my_child_key"]}
       grandchild_graph_output = grandchild_graph.invoke(grandchild_graph_input)
       return {"my_child_key": grandchild_graph_output["my_grandchild_key"] + " today?"}
@@ -299,7 +269,7 @@ const graph = builder.compile();
       my_key: str
 
   def parent_1(state: ParentState) -> ParentState:
-      # NOTE: child or grandchild keys won't be accessible here
+      # NOTE: child or grandchild keys will not be accessible here
       return {"my_key": "hi " + state["my_key"]}
 
   def parent_2(state: ParentState) -> ParentState:
@@ -365,7 +335,7 @@ const graph = builder.compile();
 
   const child = new StateGraph(ChildState)
     .addNode("child1", async (state) => {
-      // NOTE: parent or grandchild keys won't be accessible here
+      // NOTE: parent or grandchild keys will not be accessible here
       const grandchildGraphInput = { myGrandchildKey: state.myChildKey };   // [!code highlight]
       const grandchildGraphOutput = await grandchildGraph.invoke(grandchildGraphInput);
       return { myChildKey: grandchildGraphOutput.myGrandchildKey + " today?" };   // [!code highlight]
@@ -382,7 +352,7 @@ const graph = builder.compile();
 
   const parent = new StateGraph(ParentState)
     .addNode("parent1", (state) => {
-      // NOTE: child or grandchild keys won't be accessible here
+      // NOTE: child or grandchild keys will not be accessible here
       return { myKey: "hi " + state.myKey };
     })
     .addNode("child", async (state) => {
@@ -431,7 +401,7 @@ const graph = builder.compile();
 <a id="add-a-graph-as-a-node"></a>
 ### Add a subgraph as a node
 
-When the parent graph and subgraph **share state keys**, you can pass a compiled subgraph directly to `add_node`. No wrapper function is needed—the subgraph reads from and writes to the parent's state channels automatically. For example, in [multi-agent](/oss/langchain/multi-agent) systems, the agents often communicate over a shared [messages](/oss/langgraph/graph-api#why-use-messages) key.
+When the parent graph and subgraph **share state keys**, you can pass a compiled subgraph directly to `add_node`. No wrapper function is needed. The subgraph reads from and writes to the parent's state channels automatically. For example, in [multi-agent](/oss/langchain/multi-agent) systems, the agents often communicate over a shared [messages](/oss/langgraph/graph-api#why-use-messages) key.
 
 <img
   src="/oss/images/subgraph.png"
@@ -614,7 +584,7 @@ const graph = builder.compile();
 
 ## Subgraph persistence
 
-When you use a subgraph, you need to decide what happens to its internal data between calls. Consider a customer support bot that delegates to specialist subagents: should the "billing expert" subagent remember the customer's earlier questions, or start fresh each time it's called?
+When you use a subgraph, you need to decide what happens to its internal data between calls. Consider a customer support bot that delegates to specialist subagents: should the "billing expert" subagent remember the customer's earlier questions, or start fresh each time it is called?
 
 The `checkpointer` parameter on `.compile()` controls subgraph persistence:
 
@@ -622,7 +592,7 @@ The `checkpointer` parameter on `.compile()` controls subgraph persistence:
 |------|-----------------|----------|
 | [Per-invocation](#per-invocation-default) | `None` (default) | Each call starts fresh and inherits the parent's checkpointer to support [interrupts](/oss/langgraph/interrupts) and [durable execution](/oss/langgraph/persistence) within a single call. |
 | [Per-thread](#per-thread) | `True` | State accumulates across calls on the same thread. Each call picks up where the last one left off. |
-| [Stateless](#stateless) | `False` | No checkpointing at all—runs like a plain function call. No interrupts or durable execution. |
+| [Stateless](#stateless) | `False` | No checkpointing at all. Runs like a plain function call. No interrupts or durable execution. |
 
 Per-invocation is the right choice for most applications, including [multi-agent](/oss/langchain/multi-agent) systems where subagents handle independent requests. Use per-thread when a subagent needs multi-turn conversation memory (for example, a research assistant that builds context over several exchanges).
 
@@ -631,7 +601,7 @@ The parent graph must be compiled with a checkpointer for subgraph persistence f
 </Note>
 
 <Info>
-The examples below use LangChain's @[`create_agent`], which is a common way to build agents. `create_agent` produces a [LangGraph graph](/oss/langgraph/graph-api) under the hood, so all subgraph persistence concepts apply directly. If you're building with raw LangGraph `StateGraph`, the same patterns and configuration options apply—see the [Graph API](/oss/langgraph/graph-api) for details.
+The examples below use LangChain's @[`create_agent`], which is a common way to build agents. `create_agent` produces a [LangGraph graph](/oss/langgraph/graph-api) under the hood, so all subgraph persistence concepts apply directly. If you are building with raw LangGraph `StateGraph`, the same patterns and configuration options apply. See the [Graph API](/oss/langgraph/graph-api) for details.
 </Info>
 
 ### Stateful
@@ -644,7 +614,7 @@ Stateful subgraphs inherit the parent graph's checkpointer, which enables [inter
 This is the recommended mode for most applications, including [multi-agent](/oss/langchain/multi-agent) systems where subagents are invoked as tools. It supports [interrupts](/oss/langgraph/interrupts), [persistence](/oss/langgraph/persistence), and parallel calls while keeping each invocation isolated.
 </Tip>
 
-Use per-invocation persistence when each call to the subgraph is independent and the subagent doesn't need to remember anything from previous calls. This is the most common pattern, especially for [multi-agent](/oss/langchain/multi-agent) systems where subagents handle one-off requests like "look up this customer's order" or "summarize this document."
+Use per-invocation persistence when each call to the subgraph is independent and the subagent does not need to remember anything from previous calls. This is the most common pattern, especially for [multi-agent](/oss/langchain/multi-agent) systems where subagents handle one-off requests like "look up this customer's order" or "summarize this document."
 
 Omit `checkpointer` or set it to `None`. Each call starts fresh, but within a single call the subgraph inherits the parent's checkpointer and can use `interrupt()` to pause and resume.
 
@@ -655,7 +625,7 @@ The following examples use two subagents (fruit expert, veggie expert) wrapped a
 ```python
 from langchain.agents import create_agent
 from langchain.tools import tool
-from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command, interrupt
 
 @tool
@@ -706,7 +676,7 @@ agent = create_agent(
         "You have two experts: ask_fruit_expert and ask_veggie_expert. "
         "ALWAYS delegate questions to the appropriate expert."
     ),
-    checkpointer=MemorySaver(),
+    checkpointer=InMemorySaver(),
 )
 ```
 
@@ -922,7 +892,7 @@ Compile with `checkpointer=True` to enable this behavior.
 <Warning>
 Per-thread subgraphs do not support parallel tool calls. When an LLM has access to a per-thread subagent as a tool, it may try to call that tool multiple times in parallel (for example, asking the fruit expert about apples and bananas simultaneously). This causes checkpoint conflicts because both calls write to the same namespace.
 
-The examples below use LangChain's `ToolCallLimitMiddleware` to prevent this. If you're building with pure LangGraph `StateGraph`, you need to prevent parallel tool calls yourself—for example, by configuring your model to disable parallel tool calling or by adding logic to ensure the same subgraph is not invoked multiple times in parallel.
+The examples below use LangChain's `ToolCallLimitMiddleware` to prevent this. If you are building with pure LangGraph `StateGraph`, you need to prevent parallel tool calls yourself. For example, configure your model to disable parallel tool calling, or add logic so the same subgraph is not invoked multiple times in parallel.
 </Warning>
 
 The following examples use a fruit expert subagent compiled with `checkpointer=True`:
@@ -933,7 +903,7 @@ The following examples use a fruit expert subagent compiled with `checkpointer=T
 from langchain.agents import create_agent
 from langchain.agents.middleware import ToolCallLimitMiddleware
 from langchain.tools import tool
-from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command, interrupt
 
 @tool
@@ -968,7 +938,7 @@ agent = create_agent(
     middleware=[  # [!code highlight]
         ToolCallLimitMiddleware(tool_name="ask_fruit_expert", run_limit=1),  # [!code highlight]
     ],  # [!code highlight]
-    checkpointer=MemorySaver(),
+    checkpointer=InMemorySaver(),
 )
 ```
 
@@ -987,7 +957,7 @@ agent = create_agent(
   <LanggraphSubgraphsInterruptV2Py />
   </Tab>
   <Tab title="Multi-turn">
-  State accumulates across invocations—the subagent remembers past conversations:
+  State accumulates across invocations. The subagent remembers past conversations:
 
   ```python
   config = {"configurable": {"thread_id": "1"}}
@@ -1009,9 +979,9 @@ agent = create_agent(
   </Tab>
   <Tab title="Multiple subgraph calls">
 
-  When you have multiple **different** per-thread subgraphs (for example, a fruit expert and a veggie expert), each one needs its own storage space so their checkpoints don't overwrite each other. This is called **namespace isolation**.
+  When you have multiple **different** per-thread subgraphs (for example, a fruit expert and a veggie expert), each one needs its own storage space so their checkpoints do not overwrite each other. This is called **namespace isolation**.
 
-  If you [call subgraphs inside a node](#call-a-subgraph-inside-a-node), LangGraph assigns namespaces based on call order (first call, second call, etc.). This means reordering your calls can mix up which subgraph loads which state. To avoid this, wrap each subagent in its own `StateGraph` with a unique node name—this gives each subgraph a stable, unique namespace:
+  If you [call subgraphs inside a node](#call-a-subgraph-inside-a-node), LangGraph assigns namespaces based on call order (first call, second call, etc.). This means reordering your calls can mix up which subgraph loads which state. To avoid this, wrap each subagent in its own `StateGraph` with a unique node name. This gives each subgraph a stable, unique namespace:
 
   ```python
   from langgraph.graph import MessagesState, StateGraph
@@ -1054,7 +1024,7 @@ agent = create_agent(
   # Veggie subagent message count: 8 (remembers broccoli!)
   ```
 
-  Subgraphs [added as nodes](#add-a-subgraph-as-a-node) already get name-based namespaces automatically, so they don't need this wrapper.
+  Subgraphs [added as nodes](#add-a-subgraph-as-a-node) already get name-based namespaces automatically, so they do not need this wrapper.
   </Tab>
 </Tabs>
 :::
@@ -1146,7 +1116,7 @@ const agent = createAgent({
   ```
   </Tab>
   <Tab title="Multi-turn">
-  State accumulates across invocations—the subagent remembers past conversations:
+  State accumulates across invocations. The subagent remembers past conversations:
 
   ```typescript
   const config = { configurable: { thread_id: "1" } };
@@ -1168,9 +1138,9 @@ const agent = createAgent({
   </Tab>
   <Tab title="Multiple subgraph calls">
 
-  When you have multiple **different** per-thread subgraphs (for example, a fruit expert and a veggie expert), each one needs its own storage space so their checkpoints don't overwrite each other. This is called **namespace isolation**.
+  When you have multiple **different** per-thread subgraphs (for example, a fruit expert and a veggie expert), each one needs its own storage space so their checkpoints do not overwrite each other. This is called **namespace isolation**.
 
-  If you [call subgraphs inside a node](#call-a-subgraph-inside-a-node), LangGraph assigns namespaces based on call order (first call, second call, etc.). This means reordering your calls can mix up which subgraph loads which state. To avoid this, wrap each subagent in its own `StateGraph` with a unique node name—this gives each subgraph a stable, unique namespace:
+  If you [call subgraphs inside a node](#call-a-subgraph-inside-a-node), LangGraph assigns namespaces based on call order (first call, second call, etc.). This means reordering your calls can mix up which subgraph loads which state. To avoid this, wrap each subagent in its own `StateGraph` with a unique node name. This gives each subgraph a stable, unique namespace:
 
   ```typescript
   import { StateGraph, StateSchema, MessagesValue, START } from "@langchain/langgraph";
@@ -1208,7 +1178,7 @@ const agent = createAgent({
   // Veggie subagent message count: 8 (remembers broccoli!)
   ```
 
-  Subgraphs [added as nodes](#add-a-subgraph-as-a-node) already get name-based namespaces automatically, so they don't need this wrapper.
+  Subgraphs [added as nodes](#add-a-subgraph-as-a-node) already get name-based namespaces automatically, so they do not need this wrapper.
   </Tab>
 </Tabs>
 :::
@@ -1263,7 +1233,7 @@ const subgraph = builder.compile({ checkpointer: false });  // or true, or null
 - **Interrupts (HITL)**: The subgraph can use [interrupt()](/oss/langgraph/interrupts) to pause execution and wait for user input, then resume where it left off.
 - **Multi-turn memory**: The subgraph retains its state across multiple invocations within the same [thread](/oss/langgraph/checkpointers#threads). Each call picks up where the last one left off rather than starting fresh.
 - **Multiple calls (different subgraphs)**: Multiple different subgraph instances can be invoked within a single node without checkpoint namespace conflicts.
-- **Multiple calls (same subgraph)**: The same subgraph instance can be invoked multiple times within a single node. With stateful persistence, these calls write to the same checkpoint namespace and conflict—use per-invocation persistence instead.
+- **Multiple calls (same subgraph)**: The same subgraph instance can be invoked multiple times within a single node. With stateful persistence, these calls write to the same checkpoint namespace and conflict. Use per-invocation persistence instead.
 - **State inspection**: The subgraph's state is available via `get_state(config, subgraphs=True)` for debugging and monitoring.
 
 ## View subgraph state
@@ -1271,7 +1241,7 @@ const subgraph = builder.compile({ checkpointer: false });  // or true, or null
 When you enable [persistence](/oss/langgraph/persistence), you can inspect the subgraph state using the subgraphs option. With [stateless](#stateless) checkpointing (`checkpointer=False`), no subgraph checkpoints are saved, so subgraph state is not available.
 
 <Note>
-Viewing subgraph state requires that LangGraph can **statically discover** the subgraph—i.e., it is [added as a node](#add-a-subgraph-as-a-node) or [called inside a node](#call-a-subgraph-inside-a-node). It does not work when a subgraph is called inside a [tool](/oss/langchain/tools) function or other indirection (e.g., the [subagents](/oss/langchain/multi-agent/subagents) pattern). Interrupts still propagate to the top-level graph regardless of nesting.
+Viewing subgraph state requires that LangGraph can **statically discover** the subgraph: it is [added as a node](#add-a-subgraph-as-a-node) or [called inside a node](#call-a-subgraph-inside-a-node). It does not work when a subgraph is called inside a [tool](/oss/langchain/tools) function or other indirection (e.g., the [subagents](/oss/langchain/multi-agent/subagents) pattern). Interrupts still propagate to the top-level graph regardless of nesting.
 </Note>
 
 :::python
@@ -1281,7 +1251,7 @@ Viewing subgraph state requires that LangGraph can **statically discover** the s
 
   ```python
   from langgraph.graph import START, StateGraph
-  from langgraph.checkpoint.memory import MemorySaver
+  from langgraph.checkpoint.memory import InMemorySaver
   from langgraph.types import interrupt, Command
   from typing_extensions import TypedDict
 
@@ -1303,7 +1273,7 @@ Viewing subgraph state requires that LangGraph can **statically discover** the s
   builder.add_node("node_1", subgraph)
   builder.add_edge(START, "node_1")
 
-  checkpointer = MemorySaver()
+  checkpointer = InMemorySaver()
   graph = builder.compile(checkpointer=checkpointer)
 
   config = {"configurable": {"thread_id": "1"}}
@@ -1322,7 +1292,7 @@ Viewing subgraph state requires that LangGraph can **statically discover** the s
 
   ```python
   from langgraph.graph import START, StateGraph, MessagesState
-  from langgraph.checkpoint.memory import MemorySaver
+  from langgraph.checkpoint.memory import InMemorySaver
 
   # Subgraph with its own persistent state
   subgraph_builder = StateGraph(MessagesState)
@@ -1334,7 +1304,7 @@ Viewing subgraph state requires that LangGraph can **statically discover** the s
   builder.add_node("agent", subgraph)
   builder.add_edge(START, "agent")
 
-  checkpointer = MemorySaver()
+  checkpointer = InMemorySaver()
   graph = builder.compile(checkpointer=checkpointer)
 
   config = {"configurable": {"thread_id": "1"}}
@@ -1428,36 +1398,18 @@ Viewing subgraph state requires that LangGraph can **statically discover** the s
 
 ## Stream subgraph outputs
 
-To include outputs from subgraphs in the streamed outputs, set the `subgraphs` option in the `stream` method of the parent graph. This streams outputs from both the parent graph and any subgraphs.
+To include subgraph events in the parent stream, set `subgraphs=True` / `subgraphs: true` on `stream` / `astream`. For formats, namespaces, and filtering, see [Subgraph outputs](/oss/langgraph/stream-modes#subgraph-outputs).
 
 :::python
-<Tabs>
-    <Tab title="v2 (LangGraph 1.1 or later)">
-    With `version="v2"`, subgraph events use the same `StreamPart` format. The `ns` field identifies the source graph:
-
-    ```python
-    for chunk in graph.stream(
-        {"foo": "foo"},
-        subgraphs=True, # [!code highlight]
-        stream_mode="updates",
-        version="v2", # [!code highlight]
-    ):
-        print(chunk["type"])  # "updates"
-        print(chunk["ns"])    # () for root, ("node_2:<task_id>",) for subgraph
-        print(chunk["data"])  # {"node_name": {"key": "value"}}
-    ```
-    </Tab>
-    <Tab title="v1 (default)">
-    ```python
-    for chunk in graph.stream(
-        {"foo": "foo"},
-        subgraphs=True, # [!code highlight]
-        stream_mode="updates",
-    ):
-        print(chunk)
-    ```
-    </Tab>
-</Tabs>
+```python
+for chunk in graph.stream(
+    {"foo": "foo"},
+    subgraphs=True,  # [!code highlight]
+    stream_mode="updates",
+    version="v2",
+):
+    print(chunk["type"], chunk["ns"], chunk["data"])
+```
 :::
 
 :::js
@@ -1465,131 +1417,20 @@ To include outputs from subgraphs in the streamed outputs, set the `subgraphs` o
 for await (const chunk of await graph.stream(
   { foo: "foo" },
   {
-    subgraphs: true,   // [!code highlight]
+    subgraphs: true,  // [!code highlight]
     streamMode: "updates",
   }
 )) {
   console.log(chunk);
 }
 ```
-
-1. Set `subgraphs: true` to stream outputs from subgraphs.
 :::
 
-<Accordion title="Stream from subgraphs">
-  :::python
-  ```python
-  from typing_extensions import TypedDict
-  from langgraph.graph.state import StateGraph, START
-  from langgraph.stream import UpdatesTransformer
+## See also
 
-  # Define subgraph
-  class SubgraphState(TypedDict):
-      foo: str
-      bar: str
-
-  def subgraph_node_1(state: SubgraphState):
-      return {"bar": "bar"}
-
-  def subgraph_node_2(state: SubgraphState):
-      # note that this node is using a state key ('bar') that is only available in the subgraph
-      # and is sending update on the shared state key ('foo')
-      return {"foo": state["foo"] + state["bar"]}
-
-  subgraph_builder = StateGraph(SubgraphState)
-  subgraph_builder.add_node(subgraph_node_1)
-  subgraph_builder.add_node(subgraph_node_2)
-  subgraph_builder.add_edge(START, "subgraph_node_1")
-  subgraph_builder.add_edge("subgraph_node_1", "subgraph_node_2")
-  subgraph = subgraph_builder.compile()
-
-  # Define parent graph
-  class ParentState(TypedDict):
-      foo: str
-
-  def node_1(state: ParentState):
-      return {"foo": "hi! " + state["foo"]}
-
-  builder = StateGraph(ParentState)
-  builder.add_node("node_1", node_1)
-  builder.add_node("node_2", subgraph)
-  builder.add_edge(START, "node_1")
-  builder.add_edge("node_1", "node_2")
-  graph = builder.compile()
-
-  stream = graph.stream_events({"foo": "foo"}, version="v3", transformers=[UpdatesTransformer])  # [!code highlight]
-  for event in stream:
-      if event["method"] == "updates":
-          print(event["params"]["namespace"], event["params"]["data"])
-  ```
-
-  ```
-  [] {'node_1': {'foo': 'hi! foo'}}
-  ['node_2:e58e5673-a661-ebb0-70d4-e298a7fc28b7'] {'subgraph_node_1': {'bar': 'bar'}}
-  ['node_2:e58e5673-a661-ebb0-70d4-e298a7fc28b7'] {'subgraph_node_2': {'foo': 'hi! foobar'}}
-  [] {'node_2': {'foo': 'hi! foobar'}}
-  ```
-  :::
-
-  :::js
-  ```typescript
-  import { StateGraph, StateSchema, START } from "@langchain/langgraph";
-  import * as z from "zod";
-
-  // Define subgraph
-  const SubgraphState = new StateSchema({
-    foo: z.string(),
-    bar: z.string(),
-  });
-
-  const subgraphBuilder = new StateGraph(SubgraphState)
-    .addNode("subgraphNode1", (state) => {
-      return { bar: "bar" };
-    })
-    .addNode("subgraphNode2", (state) => {
-      // note that this node is using a state key ('bar') that is only available in the subgraph
-      // and is sending update on the shared state key ('foo')
-      return { foo: state.foo + state.bar };
-    })
-    .addEdge(START, "subgraphNode1")
-    .addEdge("subgraphNode1", "subgraphNode2");
-
-  const subgraph = subgraphBuilder.compile();
-
-  // Define parent graph
-  const ParentState = new StateSchema({
-    foo: z.string(),
-  });
-
-  const builder = new StateGraph(ParentState)
-    .addNode("node1", (state) => {
-      return { foo: "hi! " + state.foo };
-    })
-    .addNode("node2", subgraph)
-    .addEdge(START, "node1")
-    .addEdge("node1", "node2");
-
-  const graph = builder.compile();
-
-  const stream = await graph.streamEvents(
-    { foo: "foo" },
-    {
-      subgraphs: true,   // [!code highlight]
-      version: "v3",
-    }
-  );
-  for await (const snapshot of stream.values) {
-    console.log(snapshot);
-  }
-  ```
-
-  1. Set `subgraphs: true` to stream outputs from subgraphs.
-
-  ```
-  [[], { node1: { foo: 'hi! foo' } }]
-  [['node2:e58e5673-a661-ebb0-70d4-e298a7fc28b7'], { subgraphNode1: { bar: 'bar' } }]
-  [['node2:e58e5673-a661-ebb0-70d4-e298a7fc28b7'], { subgraphNode2: { foo: 'hi! foobar' } }]
-  [[], { node2: { foo: 'hi! foobar' } }]
-  ```
-  :::
-</Accordion>
+- [Persistence](/oss/langgraph/persistence)
+- [Checkpointers](/oss/langgraph/checkpointers)
+- [Interrupts](/oss/langgraph/interrupts)
+- [Time travel](/oss/langgraph/use-time-travel)
+- [Stream modes](/oss/langgraph/stream-modes#subgraph-outputs)
+- [Multi-agent subagents](/oss/langchain/multi-agent/subagents)
