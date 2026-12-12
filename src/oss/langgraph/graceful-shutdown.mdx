@@ -1,0 +1,189 @@
+---
+title: Graceful shutdown
+description: Stop an in-flight LangGraph run at a super-step boundary and resume from a saved checkpoint.
+---
+
+Cooperative shutdown lets you stop an in-flight graph run after the current super-step completes and save a resumable checkpoint. Use it for SIGTERM signals or any external supervisor that needs to reclaim resources without losing work.
+
+For retries, timeouts, and error handlers on failed node attempts, see [Fault tolerance](/oss/langgraph/fault-tolerance). Crash resume and pending writes use a [checkpointer](/oss/langgraph/checkpointers).
+
+:::python
+<Note>
+Requires `langgraph>=1.2`.
+</Note>
+
+Create a @[`RunControl`] and pass it as `control=` to `invoke` or `stream`. Call `request_drain()` from any thread to signal that the run should stop:
+
+```python
+from langgraph.runtime import RunControl
+from langgraph.errors import GraphDrained
+
+control = RunControl()
+
+# In a signal handler or supervisor:
+# control.request_drain("sigterm")
+
+try:
+    result = graph.invoke(inputs, config, control=control)
+except GraphDrained as e:
+    # The graph stopped early and saved a checkpoint.
+    # Resume later with the same config.
+    print(f"Drained: {e.reason}")
+```
+:::
+
+:::js
+<Note>
+Requires `@langchain/langgraph>=1.4.0`.
+</Note>
+
+Create a @[`RunControl`] and pass it as `control` to `invoke` or `stream`. Call `requestDrain()` from any context to signal that the run should stop:
+
+```typescript
+import { RunControl, GraphDrained } from "@langchain/langgraph";
+
+const control = new RunControl();
+
+// In a signal handler or supervisor:
+// control.requestDrain("sigterm");
+
+try {
+  const result = await graph.invoke(inputs, { ...config, control });
+} catch (e) {
+  if (e instanceof GraphDrained) {
+    // The graph stopped early and saved a checkpoint.
+    // Resume later with the same config.
+    console.log(`Drained: ${e.reason}`);
+  } else {
+    throw e;
+  }
+}
+```
+:::
+
+## Semantics
+
+Drain is cooperative and operates between super-steps, never preempting work that is already running:
+
+:::python
+| Scenario | Behavior |
+| -------- | -------- |
+| Node mid-execution | Runs to completion. Drain takes effect on the next super-step. |
+| Node with a retry policy currently retrying | Retry loop runs to exhaustion or success. Drain takes effect after. |
+| Graph finishes naturally on the same tick as drain | Returns normally. Inspect `control.drain_requested` to distinguish from a normal run. |
+| More super-steps remain | Raises `GraphDrained(reason)`. Checkpoint is saved and resumable. |
+| Subgraph requests drain | `GraphDrained` bubbles up through the parent and stops it at its own next super-step boundary. |
+:::
+
+:::js
+| Scenario | Behavior |
+| -------- | -------- |
+| Node mid-execution | Runs to completion. Drain takes effect on the next super-step. |
+| Node with a retry policy currently retrying | Retry loop runs to exhaustion or success. Drain takes effect after. |
+| Graph finishes naturally on the same tick as drain | Returns normally. Inspect `control.drainRequested` to distinguish from a normal run. |
+| More super-steps remain | Raises `GraphDrained(reason)`. Checkpoint is saved and resumable. |
+| Subgraph requests drain | `GraphDrained` bubbles up through the parent and stops it at its own next super-step boundary. |
+:::
+
+## Resume after drain
+
+:::python
+Resume a drained run with `invoke(None, config)` using the same `thread_id`:
+
+```python
+result = graph.invoke(None, config)
+```
+:::
+
+:::js
+Resume a drained run with `invoke(null, config)` using the same `thread_id`:
+
+```typescript
+const result = await graph.invoke(null, config);
+```
+:::
+
+## Read drain state inside a node
+
+Access drain state through the `runtime` parameter to adjust node behavior before the super-step boundary is reached:
+
+:::python
+```python
+from langgraph.runtime import Runtime
+
+async def my_node(state: State, runtime: Runtime) -> State:
+    if runtime.drain_requested:
+        # Skip expensive work and return a minimal result
+        return {"status": "skipped", "reason": runtime.drain_reason}
+    return {"status": await do_work()}
+```
+:::
+
+:::js
+```typescript
+import { type Runtime } from "@langchain/langgraph";
+
+const myNode = async (state: typeof State.State, runtime: Runtime<typeof State>) => {
+  if (runtime.control?.drainRequested) {
+    // Skip expensive work and return a minimal result
+    return { status: "skipped", reason: runtime.control.drainReason };
+  }
+  return { status: await doWork() };
+};
+```
+:::
+
+## SIGTERM hook pattern
+
+:::python
+```python
+import signal
+from langgraph.runtime import RunControl
+from langgraph.errors import GraphDrained
+
+control = RunControl()
+signal.signal(signal.SIGTERM, lambda *_: control.request_drain("sigterm"))
+
+try:
+    result = graph.invoke(inputs, config, control=control)
+except GraphDrained as e:
+    log.info("graph drained: %s", e.reason)
+    # Resume on next startup with the same config
+```
+
+<Note>
+`request_drain()` does not cancel running asyncio tasks or kill threads. For a hard upper bound, pair drain with a graceful timeout and task cancellation.
+</Note>
+:::
+
+:::js
+```typescript
+import process from "node:process";
+import { RunControl, GraphDrained } from "@langchain/langgraph";
+
+const control = new RunControl();
+process.on("SIGTERM", () => control.requestDrain("sigterm"));
+
+try {
+  const result = await graph.invoke(inputs, { ...config, control });
+} catch (e) {
+  if (e instanceof GraphDrained) {
+    console.log(`graph drained: ${e.reason}`);
+    // Resume on next startup with the same config
+  } else {
+    throw e;
+  }
+}
+```
+
+<Note>
+`requestDrain()` does not cancel in-flight async work. For a hard upper bound, pair drain with a graceful timeout and an `AbortSignal`.
+</Note>
+:::
+
+## See also
+
+- [Fault tolerance](/oss/langgraph/fault-tolerance)
+- [Checkpointers](/oss/langgraph/checkpointers)
+- [Add nodes](/oss/langgraph/graph-api-nodes#access-drain-state-inside-a-node)
+- [Agent Server revisions](/langsmith/agent-server-revisions)

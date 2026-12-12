@@ -579,6 +579,7 @@
                             ]
                           },
                           "oss/python/langgraph/fault-tolerance",
+                          "oss/python/langgraph/graceful-shutdown",
                           {
                             "group": "Streaming",
                             "root": "oss/python/langgraph/streaming",
@@ -1210,6 +1211,7 @@
                             ]
                           },
                           "oss/javascript/langgraph/fault-tolerance",
+                          "oss/javascript/langgraph/graceful-shutdown",
                           {
                             "group": "Streaming",
                             "root": "oss/javascript/langgraph/streaming",
@@ -7604,6 +7606,78 @@
     {
       "source": "/oss/javascript/langgraph/functional-api-memory",
       "destination": "/oss/javascript/langgraph/functional-api"
+    },
+    {
+      "source": "/oss/langgraph/fault-tolerance#graceful-shutdown",
+      "destination": "/oss/langgraph/graceful-shutdown"
+    },
+    {
+      "source": "/oss/python/langgraph/fault-tolerance#graceful-shutdown",
+      "destination": "/oss/python/langgraph/graceful-shutdown"
+    },
+    {
+      "source": "/oss/javascript/langgraph/fault-tolerance#graceful-shutdown",
+      "destination": "/oss/javascript/langgraph/graceful-shutdown"
+    },
+    {
+      "source": "/oss/langgraph/fault-tolerance#semantics",
+      "destination": "/oss/langgraph/graceful-shutdown#semantics"
+    },
+    {
+      "source": "/oss/python/langgraph/fault-tolerance#semantics",
+      "destination": "/oss/python/langgraph/graceful-shutdown#semantics"
+    },
+    {
+      "source": "/oss/javascript/langgraph/fault-tolerance#semantics",
+      "destination": "/oss/javascript/langgraph/graceful-shutdown#semantics"
+    },
+    {
+      "source": "/oss/langgraph/fault-tolerance#resume-after-drain",
+      "destination": "/oss/langgraph/graceful-shutdown#resume-after-drain"
+    },
+    {
+      "source": "/oss/python/langgraph/fault-tolerance#resume-after-drain",
+      "destination": "/oss/python/langgraph/graceful-shutdown#resume-after-drain"
+    },
+    {
+      "source": "/oss/javascript/langgraph/fault-tolerance#resume-after-drain",
+      "destination": "/oss/javascript/langgraph/graceful-shutdown#resume-after-drain"
+    },
+    {
+      "source": "/oss/langgraph/fault-tolerance#read-drain-state-inside-a-node",
+      "destination": "/oss/langgraph/graceful-shutdown#read-drain-state-inside-a-node"
+    },
+    {
+      "source": "/oss/python/langgraph/fault-tolerance#read-drain-state-inside-a-node",
+      "destination": "/oss/python/langgraph/graceful-shutdown#read-drain-state-inside-a-node"
+    },
+    {
+      "source": "/oss/javascript/langgraph/fault-tolerance#read-drain-state-inside-a-node",
+      "destination": "/oss/javascript/langgraph/graceful-shutdown#read-drain-state-inside-a-node"
+    },
+    {
+      "source": "/oss/langgraph/fault-tolerance#sigterm-hook-pattern",
+      "destination": "/oss/langgraph/graceful-shutdown#sigterm-hook-pattern"
+    },
+    {
+      "source": "/oss/python/langgraph/fault-tolerance#sigterm-hook-pattern",
+      "destination": "/oss/python/langgraph/graceful-shutdown#sigterm-hook-pattern"
+    },
+    {
+      "source": "/oss/javascript/langgraph/fault-tolerance#sigterm-hook-pattern",
+      "destination": "/oss/javascript/langgraph/graceful-shutdown#sigterm-hook-pattern"
+    },
+    {
+      "source": "/oss/langgraph/fault-tolerance#graph-defaults",
+      "destination": "/oss/langgraph/graph-api-nodes#set-graph-wide-node-defaults"
+    },
+    {
+      "source": "/oss/python/langgraph/fault-tolerance#graph-defaults",
+      "destination": "/oss/python/langgraph/graph-api-nodes#set-graph-wide-node-defaults"
+    },
+    {
+      "source": "/oss/javascript/langgraph/fault-tolerance#graph-defaults",
+      "destination": "/oss/javascript/langgraph/graph-api-nodes#set-graph-wide-node-defaults"
     },
     {
       "source": "/oss/langgraph/fault-tolerance#functional-api",

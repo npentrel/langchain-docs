@@ -24,8 +24,8 @@ Checkpointers are required for:
 - **[Interrupts](/oss/langgraph/interrupts)**: Pause for human input and resume from saved thread state.
 - **[Memory](/oss/langgraph/add-memory)**: Keep short-term conversation state on a thread across turns.
 - **[Time travel](/oss/langgraph/use-time-travel)**: Replay or fork from a prior checkpoint.
-- **[Fault tolerance](/oss/langgraph/fault-tolerance)**: Restart from the last successful super-step after a node fails.
-- **Pending writes**: When a graph node fails mid-execution at a given [super-step](#super-steps), LangGraph stores pending checkpoint writes from any other nodes that completed successfully at that super-step. When you resume graph execution from that super-step you don't re-run the successful nodes.
+- **Crash resume**: Restart from the last successful [super-step](#super-steps) after a node or process fails. For retries, timeouts, and error handlers on a failed attempt, see [Fault tolerance](/oss/langgraph/fault-tolerance).
+- **Pending writes**: When a node fails mid-super-step, LangGraph keeps successful sibling writes and does not re-run those nodes on resume.
 
 ## Core concepts
 

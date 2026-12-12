@@ -64,7 +64,7 @@ Drained-run resumption requires a Postgres-backed deployment with `langgraph>=1.
 
 On shutdown, the server gives JavaScript and stateless runs the grace period to finish instead of requesting a drain. Stateless runs have no checkpoint to resume from.
 
-For how graph code can react to a drain request, see [Graceful shutdown](/oss/langgraph/fault-tolerance#graceful-shutdown).
+For how graph code can react to a drain request, see [Graceful shutdown](/oss/langgraph/graceful-shutdown).
 
 ### Retry runs without drained-run resumption
 

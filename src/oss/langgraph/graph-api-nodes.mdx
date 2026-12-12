@@ -245,7 +245,7 @@ Use @[`set_node_defaults`] to set `retry_policy`, `timeout`, `cache_policy`, or 
 
 `retry_policy` and `timeout` defaults apply to every node, including error-handler nodes. `cache_policy` and `error_handler` defaults apply only to regular nodes—handlers never catch themselves, and caching a handler result is unsafe. Defaults are not inherited by subgraphs.
 
-See [Fault tolerance](/oss/langgraph/fault-tolerance#graph-defaults) for the full precedence rules and applicability table.
+For the lifecycle of retries, timeouts, and error handlers these defaults configure, see [Fault tolerance](/oss/langgraph/fault-tolerance).
 :::
 
 :::js
@@ -259,7 +259,7 @@ Use [`setNodeDefaults`](https://reference.langchain.com/javascript/langchain-lan
 
 `retryPolicy` and `timeout` defaults apply to every node, including error-handler nodes. `cachePolicy` and `errorHandler` defaults apply only to regular nodes. Handlers never catch themselves, and caching a handler result is unsafe. Defaults are not inherited by subgraphs.
 
-See [Fault tolerance](/oss/langgraph/fault-tolerance#graph-defaults) for the full precedence rules and applicability table.
+For the lifecycle of retries, timeouts, and error handlers these defaults configure, see [Fault tolerance](/oss/langgraph/fault-tolerance).
 :::
 
 ## Access execution info inside a node
@@ -361,7 +361,7 @@ Requires `@langchain/langgraph` v1.2.8 or later.
 ## Access drain state inside a node
 
 :::python
-When a [graceful shutdown](/oss/langgraph/fault-tolerance#graceful-shutdown) has been requested, `runtime.drain_requested` is `True`. Read this inside a node to skip expensive work before the next superstep boundary:
+When a [graceful shutdown](/oss/langgraph/graceful-shutdown) has been requested, `runtime.drain_requested` is `True`. Read this inside a node to skip expensive work before the next superstep boundary:
 
 <LanggraphGraphApiNodesDrainPy />
 
@@ -371,12 +371,12 @@ When a [graceful shutdown](/oss/langgraph/fault-tolerance#graceful-shutdown) has
 | `drain_reason` | `str \| None` | The reason string passed to `request_drain()`, or `None` if drain was not requested. |
 
 <Note>
-Requires `langgraph>=1.2`. See [Graceful shutdown](/oss/langgraph/fault-tolerance#graceful-shutdown) for the full `RunControl` API.
+Requires `langgraph>=1.2`. See [Graceful shutdown](/oss/langgraph/graceful-shutdown) for the full `RunControl` API.
 </Note>
 :::
 
 :::js
-When a [graceful shutdown](/oss/langgraph/fault-tolerance#graceful-shutdown) has been requested, `runtime.control?.drainRequested` is `true`. Read this inside a node to skip expensive work before the next superstep boundary:
+When a [graceful shutdown](/oss/langgraph/graceful-shutdown) has been requested, `runtime.control?.drainRequested` is `true`. Read this inside a node to skip expensive work before the next superstep boundary:
 
 <LanggraphGraphApiNodesDrainJs />
 
@@ -386,7 +386,7 @@ When a [graceful shutdown](/oss/langgraph/fault-tolerance#graceful-shutdown) has
 | `control.drainReason` | `string \| undefined` | The reason string passed to `requestDrain`, if any. |
 
 <Note>
-See [Graceful shutdown](/oss/langgraph/fault-tolerance#graceful-shutdown) for the full `RunControl` API.
+See [Graceful shutdown](/oss/langgraph/graceful-shutdown) for the full `RunControl` API.
 </Note>
 :::
 

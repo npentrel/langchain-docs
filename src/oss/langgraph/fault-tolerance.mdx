@@ -8,23 +8,27 @@ import LanggraphFaultToleranceLlmRecoverablePy from '/snippets/code-samples/lang
 import LanggraphFaultToleranceUnexpectedJs from '/snippets/code-samples/langgraph-fault-tolerance-unexpected-js.mdx';
 import LanggraphFaultToleranceUnexpectedPy from '/snippets/code-samples/langgraph-fault-tolerance-unexpected-py.mdx';
 
-When a node fails—from a slow external API, a transient network error, or an unhandled exception—LangGraph gives you three composable mechanisms to respond:
+Fault tolerance in LangGraph covers three layers:
 
-- [**Retries**](#retries): automatically re-run failed attempts based on exception type and backoff settings
-- [**Timeouts**](#timeouts): cap how long a single attempt may run
-- [**Error handling**](#error-handling): run a recovery function after all retries are exhausted
+- **Node attempt failures**: When a node fails from a slow external API, a transient network error, or an unhandled exception, use [retries](#retries), [timeouts](#timeouts), and [error handling](#error-handling) on this page.
+- **Process crash or failed super-step resume**: Compile with a [checkpointer](/oss/langgraph/checkpointers) so LangGraph can restart from the last successful super-step and keep pending writes from sibling nodes that already finished.
+- **Cooperative stop**: Use [Graceful shutdown](/oss/langgraph/graceful-shutdown) to drain at a super-step boundary and resume later.
+
+For node attempts, LangGraph gives you three composable mechanisms:
+
+- [**Retries**](#retries): Automatically re-run failed attempts based on exception type and backoff settings.
+- [**Timeouts**](#timeouts): Cap how long a single attempt may run.
+- [**Error handling**](#error-handling): Run a recovery function after all retries are exhausted.
 
 :::python
-Use [**`set_node_defaults`**](#graph-defaults) to configure these mechanisms once for all nodes instead of repeating them on every `add_node` call.
+Use @[`set_node_defaults`] to configure these mechanisms once for all nodes. See [Set graph-wide node defaults](/oss/langgraph/graph-api-nodes#set-graph-wide-node-defaults).
 :::
 
 :::js
-Use [**`setNodeDefaults`**](#graph-defaults) to configure these mechanisms once for all nodes instead of repeating them on every `addNode` call.
+Use `setNodeDefaults` to configure these mechanisms once for all nodes. See [Set graph-wide node defaults](/oss/langgraph/graph-api-nodes#set-graph-wide-node-defaults).
 :::
 
 These compose in a fixed order: when a node attempt raises any exception (including @[`NodeTimeoutError`] from a timeout), the retry policy decides whether to retry. Only after retries are exhausted does the error handler run.
-
-For stopping a run cleanly at a superstep boundary and resuming later, see [Graceful shutdown](#graceful-shutdown).
 
 :::python
 <Note>
@@ -113,7 +117,7 @@ For exceptions from popular HTTP libraries such as `requests` and `httpx`, it on
 :::
 
 :::js
-Retries are opt-in. A node retries only when it has a `retryPolicy` configured, either directly or through graph defaults with [`setNodeDefaults`](#graph-defaults). An empty policy (`{}`) is enough. Without a policy, the first failure ends the attempt and LangGraph does not call `retryOn`.
+Retries are opt-in. A node retries only when it has a `retryPolicy` configured, either directly or through graph defaults with [`setNodeDefaults`](/oss/langgraph/graph-api-nodes#set-graph-wide-node-defaults). An empty policy (`{}`) is enough. Without a policy, the first failure ends the attempt and LangGraph does not call `retryOn`.
 
 If the policy omits `retryOn`, LangGraph uses a built-in handler that retries thrown errors except:
 
@@ -231,10 +235,12 @@ builder.add_edge("my_node", END)
 | `thread_id` | `str \| None` | Thread ID for the current execution. `None` without a checkpointer. |
 | `run_id` | `str \| None` | Run ID for the current execution. `None` when not provided in config. |
 | `checkpoint_id` | `str` | Checkpoint ID for the current execution. |
+| `checkpoint_ns` | `str` | Checkpoint namespace for the current execution. |
 | `task_id` | `str` | Task ID for the current execution. |
 
-`execution_info` is available even without a retry policy—`node_attempt` defaults to `1`.
+`execution_info` is available even without a retry policy. `node_attempt` defaults to `1`.
 :::
+
 
 :::js
 ```typescript
@@ -285,7 +291,7 @@ attempt 2:  node starts -> call payment API -> payment succeeds again
 
 [Checkpoints](/oss/langgraph/checkpointers) are written at [super-step](/oss/langgraph/graph-api#graphs) boundaries, not mid-function. Graph writes from a failed attempt are discarded. Side effects during the node (payments, emails, external writes) are outside that boundary. Application code must make those effects idempotent.
 
-The same re-execution model applies after an [interrupt](/oss/langgraph/interrupts) or a crash resume. See [Re-execution and idempotency](/oss/langgraph/graph-api#re-execution-and-idempotency). To checkpoint work inside a node so resume can skip completed units, wrap each unit in a [task](/oss/langgraph/graph-api#using-tasks-in-nodes).
+The same re-execution model applies after an [interrupt](/oss/langgraph/interrupts) or a crash resume. To checkpoint work inside a node so resume can skip completed units, wrap each unit in a [task](/oss/langgraph/graph-api#using-tasks-in-nodes). For how nodes relate to checkpoint boundaries, see [Re-execution and idempotency](/oss/langgraph/graph-api#re-execution-and-idempotency).
 
 ### Protect side effects with an idempotency key
 
@@ -379,10 +385,6 @@ For side effects that cannot be made idempotent at the API level, move them out 
 ## Timeouts
 
 :::python
-<Note>
-Requires `langgraph>=1.2`.
-</Note>
-
 The `timeout=` parameter on @[`add_node`] caps how long a single node attempt may run. Pass a number (seconds), a `timedelta`, or a @[`TimeoutPolicy`] for separate run and idle limits:
 
 ```python
@@ -407,10 +409,6 @@ Node timeouts only apply to **async** nodes. Sync nodes with a `timeout` are rej
 :::
 
 :::js
-<Note>
-Requires `@langchain/langgraph>=1.4.0`.
-</Note>
-
 The `timeout` parameter on @[`addNode`] caps how long a single node attempt may run. Pass a number (milliseconds) or a @[`TimeoutPolicy`] for separate run and idle limits:
 
 ```typescript
@@ -514,7 +512,7 @@ Under the default `refreshOn: "auto"`, the idle clock resets on any of the follo
 #### Heartbeat mode
 
 :::python
-Set `refresh_on="heartbeat"` to narrow the refresh source to explicit `runtime.heartbeat()` calls only. This is useful when you want a strict idle definition that isn't reset by chatty subordinates:
+Set `refresh_on="heartbeat"` to narrow the refresh source to explicit `runtime.heartbeat()` calls only. This is useful when you want a strict idle definition that is not reset by chatty subordinates:
 
 ```python
 builder.add_node(
@@ -526,7 +524,7 @@ builder.add_node(
 :::
 
 :::js
-Set `refreshOn: "heartbeat"` to narrow the refresh source to explicit `runtime.heartbeat()` calls only. This is useful when you want a strict idle definition that isn't reset by chatty subordinates:
+Set `refreshOn: "heartbeat"` to narrow the refresh source to explicit `runtime.heartbeat()` calls only. This is useful when you want a strict idle definition that is not reset by chatty subordinates:
 
 ```typescript
 const graph = new StateGraph(State)
@@ -539,7 +537,7 @@ const graph = new StateGraph(State)
 
 #### Manual heartbeats
 
-For long-running work that doesn't naturally emit progress signals, call `runtime.heartbeat()` to manually reset the idle clock:
+For long-running work that does not naturally emit progress signals, call `runtime.heartbeat()` to manually reset the idle clock:
 
 :::python
 ```python
@@ -616,6 +614,7 @@ When a timeout fires, LangGraph raises @[`NodeTimeoutError`] with structured con
 | `node` | `str` | Name of the node whose execution timed out. |
 | `elapsed` | `float` | Seconds elapsed before the timeout fired. |
 | `kind` | `Literal["idle", "run"]` | Which timeout fired. |
+| `timeout` | `float` | The value (seconds) of the timeout that fired. |
 | `idle_timeout` | `float \| None` | The configured idle timeout (seconds), if any. |
 | `run_timeout` | `float \| None` | The configured run timeout (seconds), if any. |
 :::
@@ -697,19 +696,7 @@ If the timeout is omitted on the `Send`, the target node's timeout (set at @[`ad
 
 ## Error handling
 
-:::python
-<Note>
-Requires `langgraph>=1.2`.
-</Note>
-:::
-
-:::js
-<Note>
-Requires `@langchain/langgraph>=1.4.0`.
-</Note>
-:::
-
-An error handler runs after a node fails and all retries are exhausted. It receives the current state and can update it or route to a different node using @[`Command`]. This is useful for compensation flows (Saga patterns) where you want to recover gracefully rather than abort the entire graph.
+An error handler runs after a node fails and all retries are exhausted. It receives the current state and can update it or route to a different node using @[`Command`]. Use this for compensation flows (Saga patterns) when you want to recover rather than abort the entire graph.
 
 :::python
 Pass `error_handler=` to @[`add_node`]:
@@ -717,14 +704,6 @@ Pass `error_handler=` to @[`add_node`]:
 ```python
 from langgraph.errors import NodeError
 from langgraph.types import Command, RetryPolicy
-from langgraph.graph import StateGraph, START
-from typing_extensions import TypedDict
-
-class State(TypedDict):
-    status: str
-
-def charge_payment(state: State) -> State:
-    raise RuntimeError("payment gateway timeout")
 
 def payment_error_handler(state: State, error: NodeError) -> Command:
     return Command(
@@ -732,20 +711,11 @@ def payment_error_handler(state: State, error: NodeError) -> Command:
         goto="finalize",
     )
 
-def finalize(state: State) -> State:
-    return state
-
-graph = (
-    StateGraph(State)
-    .add_node(
-        "charge_payment",
-        charge_payment,
-        retry_policy=RetryPolicy(max_attempts=3, retry_on=ConnectionError),
-        error_handler=payment_error_handler,
-    )
-    .add_node("finalize", finalize)
-    .add_edge(START, "charge_payment")
-    .compile()
+builder.add_node(
+    "charge_payment",
+    charge_payment,
+    retry_policy=RetryPolicy(max_attempts=3, retry_on=ConnectionError),
+    error_handler=payment_error_handler,
 )
 ```
 :::
@@ -754,24 +724,7 @@ graph = (
 Pass `errorHandler` to @[`addNode`] on @[`StateGraph`] only (not the base `Graph` class):
 
 ```typescript
-import {
-  StateGraph,
-  StateSchema,
-  START,
-  Command,
-  NodeError,
-} from "@langchain/langgraph";
-import * as z from "zod";
-
-class ConnectionError extends Error {}
-
-const State = new StateSchema({
-  status: z.string(),
-});
-
-const chargePayment = () => {
-  throw new Error("payment gateway timeout");
-};
+import { Command, NodeError } from "@langchain/langgraph";
 
 const paymentErrorHandler = (
   state: typeof State.State,
@@ -782,19 +735,13 @@ const paymentErrorHandler = (
     goto: "finalize",
   });
 
-const finalize = (state: typeof State.State) => state;
-
-const graph = new StateGraph(State)
-  .addNode("chargePayment", chargePayment, {
-    retryPolicy: {
-      maxAttempts: 3,
-      retryOn: (err) => err instanceof ConnectionError,
-    },
-    errorHandler: paymentErrorHandler,
-  })
-  .addNode("finalize", finalize)
-  .addEdge(START, "chargePayment")
-  .compile();
+graph.addNode("chargePayment", chargePayment, {
+  retryPolicy: {
+    maxAttempts: 3,
+    retryOn: (err) => err instanceof ConnectionError,
+  },
+  errorHandler: paymentErrorHandler,
+});
 ```
 :::
 
@@ -820,7 +767,7 @@ def my_handler(state: State, error: NodeError) -> Command:
 | `node` | `str` | Name of the node whose execution failed. |
 | `error` | `BaseException` | The exception raised by the failed node. |
 
-The `error: NodeError` parameter is opt-in. Handlers that don't need failure context can use simpler signatures like `(state)` or `(state, runtime)`.
+The `error: NodeError` parameter is opt-in. Handlers that do not need failure context can use simpler signatures like `(state)` or `(state, runtime)`.
 :::
 
 :::js
@@ -845,110 +792,12 @@ const myHandler = (state: typeof State.State, error: NodeError) => {
 | `node` | `string` | Name of the node whose execution failed. |
 | `error` | `Error` | The exception thrown by the failed node. |
 
-The `error: NodeError` parameter is opt-in. Handlers that don't need failure context can omit the second argument and accept only `state`.
+The `error: NodeError` parameter is opt-in. Handlers that do not need failure context can omit the second argument and accept only `state`.
 :::
 
 ### Route with Command
 
-Error handlers can return a @[`Command`] to update state and route to a specific node, enabling Saga / compensation patterns:
-
-:::python
-```python
-from langgraph.errors import NodeError
-from langgraph.types import Command, RetryPolicy
-from langgraph.graph import StateGraph, START
-from typing_extensions import TypedDict
-
-class State(TypedDict):
-    status: str
-
-def reserve_inventory(state: State) -> State:
-    return {"status": "reserved"}
-
-def charge_payment(state: State) -> State:
-    raise RuntimeError("payment timeout")
-
-def payment_error_handler(state: State, error: NodeError) -> Command:
-    return Command(
-        update={"status": f"compensated_after_{error.node}: {error.error}"},
-        goto="finalize",
-    )
-
-def finalize(state: State) -> State:
-    return state
-
-graph = (
-    StateGraph(State)
-    .add_node("reserve_inventory", reserve_inventory)
-    .add_node(
-        "charge_payment",
-        charge_payment,
-        retry_policy=RetryPolicy(max_attempts=3, retry_on=ConnectionError),
-        error_handler=payment_error_handler,
-    )
-    .add_node("finalize", finalize)
-    .add_edge(START, "reserve_inventory")
-    .add_edge("reserve_inventory", "charge_payment")
-    .compile()
-)
-```
-
-`charge_payment` retries on `ConnectionError` up to 3 times. If retries are exhausted (or the error isn't a `ConnectionError`), the handler compensates by updating state and routing to `finalize` instead of aborting the graph.
-:::
-
-:::js
-```typescript
-import {
-  StateGraph,
-  StateSchema,
-  START,
-  Command,
-  NodeError,
-} from "@langchain/langgraph";
-import * as z from "zod";
-
-class ConnectionError extends Error {}
-
-const State = new StateSchema({
-  status: z.string(),
-});
-
-const reserveInventory = () => ({ status: "reserved" });
-
-const chargePayment = () => {
-  throw new Error("payment timeout");
-};
-
-const paymentErrorHandler = (
-  state: typeof State.State,
-  error: NodeError
-) =>
-  new Command({
-    update: {
-      status: `compensated_after_${error.node}: ${error.error.message}`,
-    },
-    goto: "finalize",
-  });
-
-const finalize = (state: typeof State.State) => state;
-
-const graph = new StateGraph(State)
-  .addNode("reserveInventory", reserveInventory)
-  .addNode("chargePayment", chargePayment, {
-    retryPolicy: {
-      maxAttempts: 3,
-      retryOn: (err) => err instanceof ConnectionError,
-    },
-    errorHandler: paymentErrorHandler,
-  })
-  .addNode("finalize", finalize)
-  .addEdge(START, "reserveInventory")
-  .addEdge("reserveInventory", "chargePayment")
-  .compile();
-```
-
-`chargePayment` retries on `ConnectionError` up to 3 times. If retries are exhausted (or the error isn't a `ConnectionError`), the handler compensates by updating state and routing to `finalize` instead of aborting the graph.
-:::
+Error handlers can return a @[`Command`] to update state and route to a specific node. Use that for Saga / compensation flows: after retries are exhausted, update state and `goto` a cleanup or finalize node instead of aborting the graph. The [Error handling](#error-handling) example above shows this pattern with `payment_error_handler` / `paymentErrorHandler`.
 
 ### Resume-safe failures
 
@@ -1004,425 +853,14 @@ Do not catch failures you cannot handle. Without a matching retry policy or erro
 <LanggraphFaultToleranceUnexpectedJs />
 :::
 
-:::python
-
 ## Graph defaults
 
-<Note>
-Requires `langgraph>=1.2`.
-</Note>
-
-Instead of repeating the same `retry_policy=`, `error_handler=`, `timeout=`, or `cache_policy=` on every `add_node` call, use @[`set_node_defaults`] to configure graph-wide defaults in one place:
-
-```python
-from langgraph.errors import NodeError
-from langgraph.types import RetryPolicy, TimeoutPolicy
-from langgraph.graph import StateGraph, START
-from typing_extensions import TypedDict
-
-class State(TypedDict):
-    status: str
-
-def default_error_handler(state: State, error: NodeError) -> State:
-    return {"status": f"handled: {error.error}"}
-
-graph = (
-    StateGraph(State)
-    .set_node_defaults(
-        retry_policy=RetryPolicy(max_attempts=3),
-        error_handler=default_error_handler,
-        timeout=TimeoutPolicy(run_timeout=30),
-    )
-    .add_node("step_a", step_a)
-    .add_node("step_b", step_b)
-    .add_edge(START, "step_a")
-    .compile()
-)
-```
-
-Both `step_a` and `step_b` now share the same retry policy, error handler, and timeout without any duplication.
-
-### Precedence
-
-Per-node values passed directly to `add_node()` always override the defaults set by `set_node_defaults()`. Defaults are resolved at `compile()` time, so you can call `set_node_defaults()` before or after `add_node()` in any order:
-
-```python
-graph = (
-    StateGraph(State)
-    .set_node_defaults(error_handler=default_error_handler)
-    .add_node("step_a", step_a)                                     # uses default_error_handler
-    .add_node("step_b", step_b, error_handler=custom_error_handler) # uses custom_error_handler
-    .add_edge(START, "step_a")
-    .compile()
-)
-```
-
-### Default error handler
-
-The `error_handler` default is particularly valuable when every graph run maps to an external process (for example a background job row) and any unhandled node failure should mark that process as failed, without repeating `error_handler=` on every `add_node`. Per-node handlers still take precedence when a step needs its own logic:
-
-```python
-from langgraph.errors import NodeError
-from langgraph.graph import StateGraph, START
-from langgraph.types import Command, RetryPolicy
-from typing_extensions import TypedDict
-
-class State(TypedDict):
-    process_id: str
-    status: str
-
-def fetch_data(state: State) -> State:
-    return {"status": "fetched"}
-
-def charge_payment(state: State) -> State:
-    raise RuntimeError("payment timeout")
-
-def finalize(state: State) -> State:
-    return state
-
-def mark_process_failed(state: State, error: NodeError) -> State:
-    # Persist failure on the external process row keyed by process_id.
-    return {"status": f"failed at {error.node}: {error.error}"}
-
-def refund_payment(state: State, error: NodeError) -> Command:
-    return Command(
-        update={"status": f"compensated after {error.node}"},
-        goto="finalize",
-    )
-
-graph = (
-    StateGraph(State)
-    .set_node_defaults(
-        retry_policy=RetryPolicy(max_attempts=3),
-        error_handler=mark_process_failed,
-    )
-    .add_node("fetch_data", fetch_data)  # uses mark_process_failed
-    .add_node(
-        "charge_payment",
-        charge_payment,
-        error_handler=refund_payment,  # overrides the graph-wide default
-    )
-    .add_node("finalize", finalize)
-    .add_edge(START, "fetch_data")
-    .add_edge("fetch_data", "charge_payment")
-    .compile()
-)
-```
-
-If `fetch_data` fails after retries, `mark_process_failed` runs. If `charge_payment` fails after retries, `refund_payment` runs instead because the per-node handler overrides the default.
-
-The handler accepts the same `(state, error: NodeError)` signature described in [Error handling](#error-handling). It also accepts `RunnableConfig` as an optional third argument if you need access to config values such as `thread_id`:
-
-```python
-from langchain_core.runnables import RunnableConfig
-
-def mark_process_failed(
-    state: State, error: NodeError, config: RunnableConfig
-) -> State:
-    thread_id = config["configurable"].get("thread_id")
-    return {"status": f"failed on thread {thread_id}: {error.error}"}
-```
-
-### Applicability matrix
-
-Not all defaults apply to all node types. Error-handler nodes (those registered via `add_node(error_handler=...)`) are excluded from certain defaults to prevent unsafe behavior:
-
-| `set_node_defaults` parameter | Applies to regular nodes | Applies to error-handler nodes | Reason |
-| ----------------------------- | ------------------------ | ------------------------------ | ------ |
-| `retry_policy` | ✅ | ✅ | Handlers should be retried on transient failures |
-| `timeout` | ✅ | ✅ | Stuck handlers should be cancelled like stuck regular nodes |
-| `error_handler` | ✅ | ❌ | Handlers must never catch themselves |
-| `cache_policy` | ✅ | ❌ | Caching handler results is unsafe |
-
-### Scope
-
-Defaults set on a parent graph are **not** inherited by subgraphs. Each graph maintains its own defaults.
-
-:::
-
-:::js
-
-## Graph defaults
-
-<Note>
-Requires `@langchain/langgraph>=1.4.0`.
-</Note>
-
-Instead of repeating the same `retryPolicy`, `errorHandler`, `timeout`, or `cachePolicy` on every `addNode` call, use [`setNodeDefaults`](https://reference.langchain.com/javascript/langchain-langgraph/index/StateGraph#member-setNodeDefaults) to configure graph-wide defaults in one place:
-
-```typescript
-import { StateGraph, START, NodeError } from "@langchain/langgraph";
-
-const defaultErrorHandler = (
-  state: typeof State.State,
-  error: NodeError
-) => ({ status: `handled: ${error.error.message}` });
-
-const graph = new StateGraph(State)
-  .setNodeDefaults({
-    retryPolicy: { maxAttempts: 3 },
-    errorHandler: defaultErrorHandler,
-    timeout: { runTimeout: 30_000 },
-    cachePolicy: { ttl: 60 },
-  })
-  .addNode("stepA", stepA)
-  .addNode("stepB", stepB)
-  .addEdge(START, "stepA")
-  .compile();
-```
-
-Both `stepA` and `stepB` now share the same retry policy, error handler, timeout, and cache policy without any duplication.
-
-### Precedence
-
-Per-node values passed directly to `addNode()` always override defaults set by `setNodeDefaults()`. Defaults are resolved at `compile()` time, so you can call `setNodeDefaults()` before or after `addNode()` in any order:
-
-```typescript
-import { StateGraph, START } from "@langchain/langgraph";
-
-const graph = new StateGraph(State)
-  .setNodeDefaults({ errorHandler: defaultErrorHandler })
-  .addNode("stepA", stepA) // uses defaultErrorHandler
-  .addNode("stepB", stepB, { errorHandler: customErrorHandler }) // overrides default
-  .addEdge(START, "stepA")
-  .compile();
-```
-
-### Default error handler
-
-The `errorHandler` default is particularly valuable when every graph run maps to an external process (for example a background job row) and any unhandled node failure should mark that process as failed, without repeating `errorHandler` on every `addNode`. Per-node handlers still take precedence when a step needs its own compensation logic:
-
-```typescript
-import { Command, NodeError, StateGraph, START } from "@langchain/langgraph";
-
-const markProcessFailed = (
-  state: typeof State.State,
-  error: NodeError
-) => {
-  // Persist failure on the external process row keyed by processId.
-  return { status: `failed at ${error.node}: ${error.error.message}` };
-};
-
-const refundPayment = (state: typeof State.State, error: NodeError) =>
-  new Command({
-    update: { status: `compensated after ${error.node}` },
-    goto: "finalize",
-  });
-
-const graph = new StateGraph(State)
-  .setNodeDefaults({
-    retryPolicy: { maxAttempts: 3 },
-    errorHandler: markProcessFailed,
-  })
-  .addNode("fetchData", fetchData) // uses markProcessFailed
-  .addNode("chargePayment", chargePayment, {
-    errorHandler: refundPayment, // overrides the graph-wide default
-  })
-  .addNode("finalize", finalize)
-  .addEdge(START, "fetchData")
-  .addEdge("fetchData", "chargePayment")
-  .compile();
-```
-
-If `fetchData` fails after retries, `markProcessFailed` runs. If `chargePayment` fails after retries, `refundPayment` runs instead because the per-node handler overrides the default.
-
-### Applicability matrix
-
-Not all defaults apply to all node types. Error-handler nodes (those registered via `addNode(..., { errorHandler })`) are excluded from certain defaults to prevent unsafe behavior:
-
-| `setNodeDefaults` parameter | Applies to regular nodes | Applies to error-handler nodes | Reason |
-| ----------------------------- | ------------------------ | ------------------------------ | ------ |
-| `retryPolicy` | ✅ | ✅ | Handlers should be retried on transient failures |
-| `timeout` | ✅ | ✅ | Stuck handlers should be cancelled like stuck regular nodes |
-| `errorHandler` | ✅ | ❌ | Handlers must never catch themselves |
-| `cachePolicy` | ✅ | ❌ | Caching handler results is unsafe |
-
-### Scope
-
-Defaults set on a parent graph are **not** inherited by subgraphs. Each graph maintains its own defaults.
-
-:::
-
-## Graceful shutdown
-
-Cooperative shutdown lets you stop an in-flight graph run after the current superstep completes and save a resumable checkpoint. This is useful for handling SIGTERM signals or any external supervisor that needs to reclaim resources without losing work.
-
 :::python
-<Note>
-Requires `langgraph>=1.2`.
-</Note>
-
-Create a @[`RunControl`] and pass it as `control=` to `invoke` or `stream`. Call `request_drain()` from any thread to signal that the run should stop:
-
-```python
-from langgraph.runtime import RunControl
-from langgraph.errors import GraphDrained
-
-control = RunControl()
-
-# In a signal handler or supervisor:
-# control.request_drain("sigterm")
-
-try:
-    result = graph.invoke(inputs, config, control=control)
-except GraphDrained as e:
-    # The graph stopped early and saved a checkpoint.
-    # Resume later with the same config.
-    print(f"Drained: {e.reason}")
-```
+Use @[`set_node_defaults`] to set `retry_policy`, `timeout`, `error_handler`, or `cache_policy` once for every node. Per-node values always win. Defaults are not inherited by subgraphs. For precedence, applicability to error-handler nodes, and examples, see [Set graph-wide node defaults](/oss/langgraph/graph-api-nodes#set-graph-wide-node-defaults).
 :::
 
 :::js
-<Note>
-Requires `@langchain/langgraph>=1.4.0`.
-</Note>
-
-Create a @[`RunControl`] and pass it as `control` to `invoke` or `stream`. Call `requestDrain()` from any context to signal that the run should stop:
-
-```typescript
-import { RunControl, GraphDrained } from "@langchain/langgraph";
-
-const control = new RunControl();
-
-// In a signal handler or supervisor:
-// control.requestDrain("sigterm");
-
-try {
-  const result = await graph.invoke(inputs, { ...config, control });
-} catch (e) {
-  if (e instanceof GraphDrained) {
-    // The graph stopped early and saved a checkpoint.
-    // Resume later with the same config.
-    console.log(`Drained: ${e.reason}`);
-  } else {
-    throw e;
-  }
-}
-```
-:::
-
-### Semantics
-
-Drain is cooperative and operates between supersteps, never preempting work that is already running:
-
-:::python
-| Scenario | Behavior |
-| -------- | -------- |
-| Node mid-execution | Runs to completion. Drain takes effect on the next superstep. |
-| Node with a retry policy currently retrying | Retry loop runs to exhaustion or success. Drain takes effect after. |
-| Graph finishes naturally on the same tick as drain | Returns normally. Inspect `control.drain_requested` to distinguish from a normal run. |
-| More supersteps remain | Raises `GraphDrained(reason)`. Checkpoint is saved and resumable. |
-| Subgraph requests drain | `GraphDrained` bubbles up through the parent and stops it at its own next superstep boundary. |
-:::
-
-:::js
-| Scenario | Behavior |
-| -------- | -------- |
-| Node mid-execution | Runs to completion. Drain takes effect on the next superstep. |
-| Node with a retry policy currently retrying | Retry loop runs to exhaustion or success. Drain takes effect after. |
-| Graph finishes naturally on the same tick as drain | Returns normally. Inspect `control.drainRequested` to distinguish from a normal run. |
-| More supersteps remain | Raises `GraphDrained(reason)`. Checkpoint is saved and resumable. |
-| Subgraph requests drain | `GraphDrained` bubbles up through the parent and stops it at its own next superstep boundary. |
-:::
-
-### Resume after drain
-
-:::python
-Resume a drained run with `invoke(None, config)` using the same `thread_id`:
-
-```python
-result = graph.invoke(None, config)
-```
-:::
-
-:::js
-Resume a drained run with `invoke(null, config)` using the same `thread_id`:
-
-```typescript
-const result = await graph.invoke(null, config);
-```
-:::
-
-### Read drain state inside a node
-
-Access drain state through the `runtime` parameter to adjust node behavior before the superstep boundary is reached:
-
-:::python
-```python
-from langgraph.runtime import Runtime
-
-async def my_node(state: State, runtime: Runtime) -> State:
-    if runtime.drain_requested:
-        # Skip expensive work and return a minimal result
-        return {"status": "skipped", "reason": runtime.drain_reason}
-    return {"status": await do_work()}
-```
-:::
-
-:::js
-```typescript
-import { type Runtime } from "@langchain/langgraph";
-
-const myNode = async (state: typeof State.State, runtime: Runtime<typeof State>) => {
-  if (runtime.control?.drainRequested) {
-    // Skip expensive work and return a minimal result
-    return { status: "skipped", reason: runtime.control.drainReason };
-  }
-  return { status: await doWork() };
-};
-```
-:::
-
-### SIGTERM hook pattern
-
-The recommended pattern for handling process shutdown:
-
-:::python
-```python
-import signal
-from langgraph.runtime import RunControl
-from langgraph.errors import GraphDrained
-
-control = RunControl()
-signal.signal(signal.SIGTERM, lambda *_: control.request_drain("sigterm"))
-
-try:
-    result = graph.invoke(inputs, config, control=control)
-except GraphDrained as e:
-    log.info("graph drained: %s", e.reason)
-    # Resume on next startup with the same config
-```
-
-<Note>
-`request_drain()` does not cancel running asyncio tasks or kill threads. For a hard upper bound, pair drain with a graceful timeout and task cancellation.
-</Note>
-:::
-
-:::js
-```typescript
-import process from "node:process";
-import { RunControl, GraphDrained } from "@langchain/langgraph";
-
-const control = new RunControl();
-process.on("SIGTERM", () => control.requestDrain("sigterm"));
-
-try {
-  const result = await graph.invoke(inputs, { ...config, control });
-} catch (e) {
-  if (e instanceof GraphDrained) {
-    console.log(`graph drained: ${e.reason}`);
-    // Resume on next startup with the same config
-  } else {
-    throw e;
-  }
-}
-```
-:::
-
-:::js
-<Note>
-`requestDrain()` does not cancel in-flight async work. For a hard upper bound, pair drain with a graceful timeout and an `AbortSignal`.
-</Note>
+Use `setNodeDefaults` to set `retryPolicy`, `timeout`, `errorHandler`, or `cachePolicy` once for every node. Per-node values always win. Defaults are not inherited by subgraphs. For precedence, applicability to error-handler nodes, and examples, see [Set graph-wide node defaults](/oss/langgraph/graph-api-nodes#set-graph-wide-node-defaults).
 :::
 
 ## Limitations
@@ -1431,12 +869,21 @@ try {
 - **Timeouts are async-only**: sync nodes with a `timeout` are rejected at compile time.
 - **One handler per node**: each node can have at most one `error_handler`.
 - **Handler failures bubble up**: if the error handler itself raises, that exception propagates as if the node had no handler.
-- **`set_node_defaults` is not inherited by subgraphs**: each graph manages its own defaults independently.
 :::
 
 :::js
-- **`setNodeDefaults` is not inherited by subgraphs**: each graph manages its own defaults independently.
 - **Error handlers are `StateGraph`-only**: pass `errorHandler` to `StateGraph.addNode`, not the base `Graph` class. Error handlers are not available on `task` / `entrypoint`.
 - **One handler per node**: each node can have at most one `errorHandler`.
 - **Handler failures bubble up**: if the error handler itself throws, that exception propagates as if the node had no handler.
 :::
+
+## See also
+
+- [Persistence](/oss/langgraph/persistence)
+- [Checkpointers](/oss/langgraph/checkpointers)
+- [Graceful shutdown](/oss/langgraph/graceful-shutdown)
+- [Interrupts](/oss/langgraph/interrupts)
+- [Add nodes](/oss/langgraph/graph-api-nodes) for attaching retries, timeouts, error handlers, and defaults
+- [Re-execution and idempotency](/oss/langgraph/graph-api#re-execution-and-idempotency)
+- [Using tasks in nodes](/oss/langgraph/graph-api#using-tasks-in-nodes)
+- [Functional API](/oss/langgraph/functional-api)

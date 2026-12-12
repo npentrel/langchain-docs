@@ -18,7 +18,7 @@ Compile a graph with a checkpointer to unlock:
 
 - **[Interrupts](/oss/langgraph/interrupts)**: Pause for human input and resume from the saved thread state.
 - **[Time travel](/oss/langgraph/use-time-travel)**: Replay or fork from a prior checkpoint.
-- **[Fault tolerance](/oss/langgraph/fault-tolerance)**: Recover from failed nodes without re-running successful work.
+- **[Fault tolerance](/oss/langgraph/fault-tolerance)**: Retry, time out, or compensate failed node attempts; crash resume uses the checkpointer.
 - **[Memory](/oss/langgraph/add-memory)**: Keep short-term conversation state on a thread, and long-term facts in a [store](/oss/langgraph/stores).
 
 ## Quickstart
