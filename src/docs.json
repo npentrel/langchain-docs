@@ -578,14 +578,12 @@
                               "oss/python/langgraph/stores"
                             ]
                           },
-                          "oss/python/langgraph/fault-tolerance",
-                          "oss/python/langgraph/graceful-shutdown",
+                          "oss/python/langgraph/add-memory",
                           {
-                            "group": "Streaming",
-                            "root": "oss/python/langgraph/streaming",
+                            "group": "Fault tolerance",
+                            "root": "oss/python/langgraph/fault-tolerance",
                             "pages": [
-                              "oss/python/langgraph/event-streaming",
-                              "oss/python/langgraph/stream-modes"
+                              "oss/python/langgraph/graceful-shutdown"
                             ]
                           },
                           {
@@ -596,7 +594,14 @@
                             ]
                           },
                           "oss/python/langgraph/use-time-travel",
-                          "oss/python/langgraph/add-memory",
+                          {
+                            "group": "Streaming",
+                            "root": "oss/python/langgraph/streaming",
+                            "pages": [
+                              "oss/python/langgraph/event-streaming",
+                              "oss/python/langgraph/stream-modes"
+                            ]
+                          },
                           "oss/python/langgraph/use-subgraphs"
                         ]
                       },
@@ -1210,14 +1215,12 @@
                               "oss/javascript/langgraph/stores"
                             ]
                           },
-                          "oss/javascript/langgraph/fault-tolerance",
-                          "oss/javascript/langgraph/graceful-shutdown",
+                          "oss/javascript/langgraph/add-memory",
                           {
-                            "group": "Streaming",
-                            "root": "oss/javascript/langgraph/streaming",
+                            "group": "Fault tolerance",
+                            "root": "oss/javascript/langgraph/fault-tolerance",
                             "pages": [
-                              "oss/javascript/langgraph/event-streaming",
-                              "oss/javascript/langgraph/stream-modes"
+                              "oss/javascript/langgraph/graceful-shutdown"
                             ]
                           },
                           {
@@ -1228,7 +1231,14 @@
                             ]
                           },
                           "oss/javascript/langgraph/use-time-travel",
-                          "oss/javascript/langgraph/add-memory",
+                          {
+                            "group": "Streaming",
+                            "root": "oss/javascript/langgraph/streaming",
+                            "pages": [
+                              "oss/javascript/langgraph/event-streaming",
+                              "oss/javascript/langgraph/stream-modes"
+                            ]
+                          },
                           "oss/javascript/langgraph/use-subgraphs"
                         ]
                       },
