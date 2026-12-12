@@ -130,7 +130,7 @@ When declaring an `entrypoint`, you can request additional parameters that LangG
 | --------- | ----------- |
 | **previous** | The return value from the previous invocation on the same thread (requires a checkpointer). See [short-term memory](#short-term-memory). |
 | **config** | A @[`RunnableConfig`] object with run-time configuration values. |
-| **store** | A @[`BaseStore`] instance for [long-term memory](/oss/langgraph/add-memory). Also available as `runtime.store`. |
+| **store** | A @[`BaseStore`] instance for [long-term memory](/oss/langgraph/stores). Also available as `runtime.store`. |
 | **writer** | A `StreamWriter` for custom streaming. Also available as `runtime.stream_writer`. See [Stream modes](/oss/langgraph/stream-modes). |
 | **runtime** | A @[`Runtime`] object for the current run, including context, store, and writer. |
 
@@ -150,7 +150,7 @@ The `entrypoint` function can take a second `config` argument. LangGraph also pr
 | --------- | ----------- |
 | **getPreviousState** | The return value from the previous invocation on the same thread (requires a checkpointer). See [short-term memory](#short-term-memory). |
 | **config** | A `LangGraphRunnableConfig` object with run-time configuration values. |
-| **config.store** | A store instance for [long-term memory](/oss/langgraph/add-memory). |
+| **config.store** | A store instance for [long-term memory](/oss/langgraph/stores). |
 | **config.writer** | A writer for custom streaming. See [Stream modes](/oss/langgraph/stream-modes). |
 
 <Accordion title="Requesting injectable parameters">

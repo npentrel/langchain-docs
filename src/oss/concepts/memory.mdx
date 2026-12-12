@@ -16,7 +16,7 @@ This conceptual guide covers two types of memory, based on their recall scope:
 
 ## Short-term memory
 
-[Short-term memory](/oss/langgraph/add-memory#add-short-term-memory) lets your application remember previous interactions within a single [thread](/oss/langgraph/checkpointers#threads) or conversation. A [thread](/oss/langgraph/checkpointers#threads) organizes multiple interactions in a session, similar to the way email groups messages in a single conversation.
+[Short-term memory](/oss/langgraph/add-memory#short-term-memory) lets your application remember previous interactions within a single [thread](/oss/langgraph/checkpointers#threads) or conversation. A [thread](/oss/langgraph/checkpointers#threads) organizes multiple interactions in a session, similar to the way email groups messages in a single conversation.
 
 LangGraph manages short-term memory as part of the agent's state, persisted via thread-scoped checkpoints. This state can normally include the conversation history along with other stateful data, such as uploaded files, retrieved documents, or generated artifacts. By storing these in the graph's state, the bot can access the full context for a given conversation while maintaining separation between different threads.
 
@@ -32,7 +32,7 @@ For more information on common techniques for managing messages, see the [Add an
 
 ## Long-term memory
 
-[Long-term memory](/oss/langgraph/add-memory#add-long-term-memory) in LangGraph allows systems to retain information across different conversations or sessions. Unlike short-term memory, which is **thread-scoped**, long-term memory is saved within custom "namespaces."
+[Long-term memory](/oss/langgraph/add-memory#long-term-memory) in LangGraph allows systems to retain information across different conversations or sessions. Unlike short-term memory, which is **thread-scoped**, long-term memory is saved within custom "namespaces."
 
 Long-term memory is a complex challenge without a one-size-fits-all solution. However, the following questions provide a framework to help you navigate the different techniques:
 

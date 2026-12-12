@@ -7608,6 +7608,126 @@
       "destination": "/oss/javascript/langgraph/functional-api"
     },
     {
+      "source": "/oss/langgraph/add-memory#manage-checkpoints",
+      "destination": "/oss/langgraph/checkpointers#get-and-update-state"
+    },
+    {
+      "source": "/oss/python/langgraph/add-memory#manage-checkpoints",
+      "destination": "/oss/python/langgraph/checkpointers#get-and-update-state"
+    },
+    {
+      "source": "/oss/javascript/langgraph/add-memory#manage-checkpoints",
+      "destination": "/oss/javascript/langgraph/checkpointers#get-and-update-state"
+    },
+    {
+      "source": "/oss/langgraph/add-memory#checkpoint",
+      "destination": "/oss/langgraph/checkpointers#get-state"
+    },
+    {
+      "source": "/oss/python/langgraph/add-memory#checkpoint",
+      "destination": "/oss/python/langgraph/checkpointers#get-state"
+    },
+    {
+      "source": "/oss/javascript/langgraph/add-memory#checkpoint",
+      "destination": "/oss/javascript/langgraph/checkpointers#get-state"
+    },
+    {
+      "source": "/oss/langgraph/add-memory#checkpoints",
+      "destination": "/oss/langgraph/checkpointers#get-state-history"
+    },
+    {
+      "source": "/oss/python/langgraph/add-memory#checkpoints",
+      "destination": "/oss/python/langgraph/checkpointers#get-state-history"
+    },
+    {
+      "source": "/oss/javascript/langgraph/add-memory#checkpoints",
+      "destination": "/oss/javascript/langgraph/checkpointers#get-state-history"
+    },
+    {
+      "source": "/oss/langgraph/add-memory#use-semantic-search",
+      "destination": "/oss/langgraph/stores#semantic-search"
+    },
+    {
+      "source": "/oss/python/langgraph/add-memory#use-semantic-search",
+      "destination": "/oss/python/langgraph/stores#semantic-search"
+    },
+    {
+      "source": "/oss/javascript/langgraph/add-memory#use-semantic-search",
+      "destination": "/oss/javascript/langgraph/stores#semantic-search"
+    },
+    {
+      "source": "/oss/langgraph/add-memory#access-the-store-inside-nodes",
+      "destination": "/oss/langgraph/stores#using-in-langgraph"
+    },
+    {
+      "source": "/oss/python/langgraph/add-memory#access-the-store-inside-nodes",
+      "destination": "/oss/python/langgraph/stores#using-in-langgraph"
+    },
+    {
+      "source": "/oss/javascript/langgraph/add-memory#access-the-store-inside-nodes",
+      "destination": "/oss/javascript/langgraph/stores#using-in-langgraph"
+    },
+    {
+      "source": "/oss/langgraph/add-memory#database-management",
+      "destination": "/oss/langgraph/checkpointers#checkpointer-libraries"
+    },
+    {
+      "source": "/oss/python/langgraph/add-memory#database-management",
+      "destination": "/oss/python/langgraph/checkpointers#checkpointer-libraries"
+    },
+    {
+      "source": "/oss/javascript/langgraph/add-memory#database-management",
+      "destination": "/oss/javascript/langgraph/checkpointers#checkpointer-libraries"
+    },
+    {
+      "source": "/oss/langgraph/add-memory#use-in-production",
+      "destination": "/oss/langgraph/checkpointers#checkpointer-libraries"
+    },
+    {
+      "source": "/oss/python/langgraph/add-memory#use-in-production",
+      "destination": "/oss/python/langgraph/checkpointers#checkpointer-libraries"
+    },
+    {
+      "source": "/oss/javascript/langgraph/add-memory#use-in-production",
+      "destination": "/oss/javascript/langgraph/checkpointers#checkpointer-libraries"
+    },
+    {
+      "source": "/oss/langgraph/add-memory#use-in-subgraphs",
+      "destination": "/oss/langgraph/use-subgraphs"
+    },
+    {
+      "source": "/oss/python/langgraph/add-memory#use-in-subgraphs",
+      "destination": "/oss/python/langgraph/use-subgraphs"
+    },
+    {
+      "source": "/oss/javascript/langgraph/add-memory#use-in-subgraphs",
+      "destination": "/oss/javascript/langgraph/use-subgraphs"
+    },
+    {
+      "source": "/oss/langgraph/add-memory#add-short-term-memory",
+      "destination": "/oss/langgraph/add-memory#short-term-memory"
+    },
+    {
+      "source": "/oss/python/langgraph/add-memory#add-short-term-memory",
+      "destination": "/oss/python/langgraph/add-memory#short-term-memory"
+    },
+    {
+      "source": "/oss/javascript/langgraph/add-memory#add-short-term-memory",
+      "destination": "/oss/javascript/langgraph/add-memory#short-term-memory"
+    },
+    {
+      "source": "/oss/langgraph/add-memory#add-long-term-memory",
+      "destination": "/oss/langgraph/add-memory#long-term-memory"
+    },
+    {
+      "source": "/oss/python/langgraph/add-memory#add-long-term-memory",
+      "destination": "/oss/python/langgraph/add-memory#long-term-memory"
+    },
+    {
+      "source": "/oss/javascript/langgraph/add-memory#add-long-term-memory",
+      "destination": "/oss/javascript/langgraph/add-memory#long-term-memory"
+    },
+    {
       "source": "/oss/langgraph/fault-tolerance#graceful-shutdown",
       "destination": "/oss/langgraph/graceful-shutdown"
     },

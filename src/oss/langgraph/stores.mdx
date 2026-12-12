@@ -303,7 +303,7 @@ await store.put(
 
 ## Using in LangGraph
 
-The [checkpointer](/oss/langgraph/checkpointers) saves thread state. The store holds data across threads. Compile with both when the graph needs conversation continuity and cross-thread memory. For the full put/search-in-nodes pattern, see [Add long-term memory](/oss/langgraph/add-memory#add-long-term-memory).
+The [checkpointer](/oss/langgraph/checkpointers) saves thread state. The store holds data across threads. Compile with both when the graph needs conversation continuity and cross-thread memory. For how short-term and long-term memory fit together, see [Memory](/oss/langgraph/add-memory).
 
 :::python
 ```python
