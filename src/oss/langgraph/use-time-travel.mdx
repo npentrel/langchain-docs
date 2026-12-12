@@ -4,23 +4,21 @@ sidebarTitle: Time travel
 description: Replay past executions and fork to explore alternative paths in LangGraph
 ---
 
-## Overview
+Time travel lets you resume a LangGraph run from a prior [checkpoint](/oss/langgraph/checkpointers#checkpoints). Use it to debug a past execution or to explore an alternative path with different state.
 
-LangGraph supports time travel through [checkpoints](/oss/langgraph/checkpointers#checkpoints):
+Compile the graph with a [checkpointer](/oss/langgraph/checkpointers) and pass a `thread_id` in the config. Without a checkpointer, LangGraph has no history to resume from.
 
-- **[Replay](#replay)**: Retry from a prior checkpoint.
-- **[Fork](#fork)**: Branch from a prior checkpoint with modified state to explore an alternative path.
+- **[Replay](#replay)**: Resume from a prior checkpoint with the same state.
+- **[Fork](#fork)**: Branch from a prior checkpoint with modified state.
 
-Both work by resuming from a prior checkpoint. Nodes before the checkpoint are not re-executed (results are already saved). Nodes after the checkpoint re-execute, including any LLM calls, API requests, and [interrupts](/oss/langgraph/interrupts) (which may produce different results).
+Both resume from a prior checkpoint. Nodes before the checkpoint are not re-executed (results are already saved). Nodes after the checkpoint re-execute, including any LLM calls, API requests, and [interrupts](/oss/langgraph/interrupts) (which may produce different results).
 
 ## Replay
 
 Invoke the graph with a prior checkpoint's config to replay from that point.
 
 <Warning>
-
-Replay re-executes nodes—it doesn't just read from cache. LLM calls, API requests, and [interrupts](/oss/langgraph/interrupts) fire again and may return different results. Replaying from the final checkpoint (no `next` nodes) is a no-op.
-
+Replay re-executes nodes. It does not only read from cache. LLM calls, API requests, and [interrupts](/oss/langgraph/interrupts) fire again and may return different results. Replaying from the final checkpoint (no `next` nodes) is a no-op. Make side effects safe to re-run. See [Retry boundaries and idempotency](/oss/langgraph/fault-tolerance#retry-boundaries-and-idempotency).
 </Warning>
 
 ![Replay](/oss/images/re_play.png)
@@ -80,23 +78,24 @@ Use @[`getStateHistory`] to find the checkpoint you want to replay from, then ca
 
 ```typescript
 import { v7 as uuid7 } from "uuid";
-import { StateGraph, MemorySaver, START } from "@langchain/langgraph";
+import { StateGraph, StateSchema, MemorySaver, START } from "@langchain/langgraph";
+import * as z from "zod";
 
-const StateAnnotation = Annotation.Root({
-  topic: Annotation<string>(),
-  joke: Annotation<string>(),
+const State = new StateSchema({
+  topic: z.string().optional(),
+  joke: z.string().optional(),
 });
 
-function generateTopic(state: typeof StateAnnotation.State) {
+function generateTopic(state: typeof State.State) {
   return { topic: "socks in the dryer" };
 }
 
-function writeJoke(state: typeof StateAnnotation.State) {
+function writeJoke(state: typeof State.State) {
   return { joke: `Why do ${state.topic} disappear? They elope!` };
 }
 
 const checkpointer = new MemorySaver();
-const graph = new StateGraph(StateAnnotation)
+const graph = new StateGraph(State)
   .addNode("generateTopic", generateTopic)
   .addNode("writeJoke", writeJoke)
   .addEdge(START, "generateTopic")
@@ -127,9 +126,7 @@ Fork creates a new branch from a past checkpoint with modified state. Call @[`up
 ![Fork](/oss/images/checkpoints_full_story.jpg)
 
 <Warning>
-
 `update_state` does **not** roll back a thread. It creates a new checkpoint that branches from the specified point. The original execution history remains intact.
-
 </Warning>
 
 :::python
@@ -144,7 +141,7 @@ fork_config = graph.update_state(
     values={"topic": "chickens"},
 )
 
-# Resume from the fork — write_joke re-executes with the new topic
+# Resume from the fork. write_joke re-executes with the new topic.
 fork_result = graph.invoke(None, fork_config)
 print(fork_result["joke"])  # A joke about chickens, not socks
 ```
@@ -165,7 +162,7 @@ const forkConfig = await graph.updateState(
   { topic: "chickens" },
 );
 
-// Resume from the fork — writeJoke re-executes with the new topic
+// Resume from the fork. writeJoke re-executes with the new topic.
 const forkResult = await graph.invoke(null, forkConfig);
 console.log(forkResult.joke); // A joke about chickens, not socks
 ```
@@ -179,7 +176,7 @@ By default, LangGraph infers `as_node` from the checkpoint's version history. Wh
 
 Specify `as_node` explicitly when:
 
-- **Parallel branches**: Multiple nodes updated state in the same step, and LangGraph can't determine which was last (`InvalidUpdateError`).
+- **Parallel branches**: Multiple nodes updated state in the same step, and LangGraph cannot determine which was last (`InvalidUpdateError`).
 - **No execution history**: Setting up state on a fresh thread (common in [testing](/oss/langgraph/test)).
 - **Skipping nodes**: Set `as_node` to a later node to make the graph think that node already ran.
 
@@ -250,12 +247,12 @@ history = list(graph.get_state_history(config))
 before_ask = [s for s in history if s.next == ("ask_human",)][-1]
 
 replay_result = graph.invoke(None, before_ask.config)
-# Pauses at interrupt — waiting for new Command(resume=...)
+# Pauses at interrupt. Waiting for new Command(resume=...).
 
 # Fork from before ask_human
 fork_config = graph.update_state(before_ask.config, {"value": ["forked"]})
 fork_result = graph.invoke(None, fork_config)
-# Pauses at interrupt — waiting for new Command(resume=...)
+# Pauses at interrupt. Waiting for new Command(resume=...).
 
 # Resume the forked interrupt with a different answer
 graph.invoke(Command(resume="Bob"), fork_config)
@@ -291,12 +288,12 @@ for await (const state of graph.getStateHistory(config)) {
 const beforeAsk = states.filter((s) => s.next.includes("askHuman")).pop();
 
 const replayResult = await graph.invoke(null, beforeAsk.config);
-// Pauses at interrupt — waiting for new Command({ resume: ... })
+// Pauses at interrupt. Waiting for new Command({ resume: ... }).
 
 // Fork from before askHuman
 const forkConfig = await graph.updateState(beforeAsk.config, { value: ["forked"] });
 const forkResult = await graph.invoke(null, forkConfig);
-// Pauses at interrupt — waiting for new Command({ resume: ... })
+// Pauses at interrupt. Waiting for new Command({ resume: ... }).
 
 // Resume the forked interrupt with a different answer
 await graph.invoke(new Command({ resume: "Bob" }), forkConfig);
@@ -328,7 +325,7 @@ between = [s for s in history if s.next == ("ask_age",)][-1]
 fork_config = graph.update_state(between.config, {"value": ["modified"]})
 result = graph.invoke(None, fork_config)
 # ask_name result preserved ("name:Alice")
-# ask_age pauses at interrupt — waiting for new answer
+# ask_age pauses at interrupt. Waiting for new answer.
 ```
 :::
 
@@ -344,7 +341,7 @@ const between = states.filter((s) => s.next.includes("askAge")).pop();
 const forkConfig = await graph.updateState(between.config, { value: ["modified"] });
 const result = await graph.invoke(null, forkConfig);
 // askName result preserved ("name:Alice")
-// askAge pauses at interrupt — waiting for new answer
+// askAge pauses at interrupt. Waiting for new answer.
 ```
 :::
 
@@ -355,9 +352,9 @@ Time travel with [subgraphs](/oss/langgraph/use-subgraphs) depends on whether th
 <Tabs>
 <Tab title="Inherited checkpointer (default)">
 
-By default, a subgraph inherits the parent's checkpointer. The parent treats the entire subgraph as a **single super-step** — there is only one parent-level checkpoint for the whole subgraph execution. Time traveling from before the subgraph re-executes it from scratch.
+By default, a subgraph inherits the parent's checkpointer. The parent treats the entire subgraph as a **single super-step**: there is only one parent-level checkpoint for the whole subgraph execution. Time traveling from before the subgraph re-executes it from scratch.
 
-You cannot time travel to a point *between* nodes in a default subgraph — you can only time travel from the parent level.
+You cannot time travel to a point *between* nodes in a default subgraph. You can only time travel from the parent level.
 
 :::python
 ```python
@@ -368,7 +365,7 @@ subgraph = (
     .add_node("step_b", step_b)       # Has interrupt()
     .add_edge(START, "step_a")
     .add_edge("step_a", "step_b")
-    .compile()  # No checkpointer — inherits from parent
+    .compile()  # No checkpointer; inherits from parent
 )
 
 graph = (
@@ -399,14 +396,14 @@ result = graph.invoke(None, fork_config)
 :::js
 ```typescript
 // Subgraph without its own checkpointer (default)
-const subgraph = new StateGraph(StateAnnotation)
+const subgraph = new StateGraph(State)
   .addNode("stepA", stepA)       // Has interrupt()
   .addNode("stepB", stepB)       // Has interrupt()
   .addEdge(START, "stepA")
   .addEdge("stepA", "stepB")
-  .compile();  // No checkpointer — inherits from parent
+  .compile();  // No checkpointer; inherits from parent
 
-const graph = new StateGraph(StateAnnotation)
+const graph = new StateGraph(State)
   .addNode("subgraphNode", subgraph)
   .addEdge(START, "subgraphNode")
   .compile({ checkpointer });
@@ -433,7 +430,7 @@ const result = await graph.invoke(null, forkConfig);
 </Tab>
 <Tab title="Subgraph checkpointer">
 
-Set `checkpointer=True` on the subgraph to give it its own checkpoint history. This creates checkpoints at each step **within** the subgraph, allowing you to time travel from a specific point inside it — for example, between two interrupts.
+Set `checkpointer=True` on the subgraph to give it its own checkpoint history. This creates checkpoints at each step **within** the subgraph, so you can time travel from a specific point inside it, for example between two interrupts.
 
 Use @[`get_state`] with `subgraphs=True` to access the subgraph's own checkpoint config, then fork from it:
 
@@ -478,14 +475,14 @@ result = graph.invoke(None, fork_config)
 :::js
 ```typescript
 // Subgraph with its own checkpointer
-const subgraph = new StateGraph(StateAnnotation)
+const subgraph = new StateGraph(State)
   .addNode("stepA", stepA)       // Has interrupt()
   .addNode("stepB", stepB)       // Has interrupt()
   .addEdge(START, "stepA")
   .addEdge("stepA", "stepB")
   .compile({ checkpointer: true });  // Own checkpoint history
 
-const graph = new StateGraph(StateAnnotation)
+const graph = new StateGraph(State)
   .addNode("subgraphNode", subgraph)
   .addEdge(START, "subgraphNode")
   .compile({ checkpointer });
@@ -509,3 +506,13 @@ const result = await graph.invoke(null, forkConfig);
 </Tabs>
 
 See [subgraph persistence](/oss/langgraph/use-subgraphs#subgraph-persistence) for more on configuring subgraph checkpointers.
+
+## See also
+
+- [Persistence](/oss/langgraph/persistence)
+- [Checkpointers](/oss/langgraph/checkpointers)
+- [Interrupts](/oss/langgraph/interrupts)
+- [Subgraphs](/oss/langgraph/use-subgraphs)
+- [Retry boundaries and idempotency](/oss/langgraph/fault-tolerance#retry-boundaries-and-idempotency)
+- [LangChain frontend time travel](/oss/langchain/frontend/time-travel)
+- [Time travel using the server API](/langsmith/human-in-the-loop-time-travel)
